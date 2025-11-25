@@ -92,20 +92,57 @@ data class CurseDetails(
 )
 ```
 
-## Обработка ошибок
+## Репозитории
 
-### AppError
+### CursesRepository
 
-Используется для унифицированной обработки ошибок в приложении. Структура должна быть определена в `domain/model/` или `domain/result/`.
-
-Пример структуры:
+Единый интерфейс репозитория для работы с курсами. Определен в `domain/repository/CursesRepository.kt`.
 
 ```kotlin
-sealed class AppError {
-    data class NetworkError(val message: String) : AppError()
-    data class ServerError(val code: Int, val message: String) : AppError()
-    data class UnknownError(val throwable: Throwable) : AppError()
-    // Другие типы ошибок по необходимости
+interface CursesRepository {
+    suspend fun getCategories(): AppResult<List<Category>>
+    suspend fun getCurses(categoryId: String): AppResult<List<Curse>>
+    suspend fun getCurseDetails(id: String): AppResult<CurseDetails>
+}
+```
+
+## Обработка ошибок
+
+### AppResult и AppError
+
+Используется для унифицированной обработки результатов операций в приложении. Структура определена в `domain/result/`.
+
+**AppResult** - sealed class для представления результата операции:
+
+```kotlin
+sealed class AppResult<out T> {
+    data class Success<T>(val data: T) : AppResult<T>()
+    data class Error(val error: AppError) : AppResult<Nothing>()
+
+    inline fun onSuccess(action: (value: T) -> Unit): AppResult<T> { ... }
+    inline fun onError(action: (error: AppError) -> Unit): AppResult<T> { ... }
+}
+```
+
+**AppError** - простой класс с информацией об ошибке:
+
+```kotlin
+data class AppError(
+    val message: String,
+    val throwable: Throwable? = null
+)
+```
+
+Использование в репозиториях и use cases:
+
+```kotlin
+suspend fun getData(): AppResult<Data> {
+    return try {
+        // операция
+        AppResult.Success(data)
+    } catch (e: Exception) {
+        AppResult.Error(AppError(message = e.message ?: "Unknown error", throwable = e))
+    }
 }
 ```
 
@@ -164,6 +201,7 @@ package com.mospolitech.curses.presentation.feature.{featureName}
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.componentCoroutineScope
 import com.mospolitech.curses.domain.result.AppError
+import com.mospolitech.curses.domain.result.AppResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -199,6 +237,7 @@ class {Feature}ComponentImpl(
     //         _state.update { it.copy(isLoading = true) }
     //         someUseCase(...)
     //             .onSuccess { result ->
+    //                 _state.update { it.copy(isLoading = false) }
     //                 onSuccess(result)
     //             }
     //             .onError { error ->
@@ -359,16 +398,19 @@ fun createHttpClient(): HttpClient {
 ### Использование в репозиториях
 
 ```kotlin
-// data/remote/SomeRepositoryImpl.kt
+// data/repository/SomeRepositoryImpl.kt
+import com.mospolitech.curses.domain.result.AppResult
+import com.mospolitech.curses.domain.result.AppError
+
 class SomeRepositoryImpl(
     private val httpClient: HttpClient
 ) : SomeRepository {
-    override suspend fun getData(): Result<Data> {
+    override suspend fun getData(): AppResult<Data> {
         return try {
             val response = httpClient.get("https://api.example.com/data")
-            Result.success(response)
+            AppResult.Success(response)
         } catch (e: Exception) {
-            Result.failure(AppError.NetworkError(e.message ?: "Unknown error"))
+            AppResult.Error(AppError(message = e.message ?: "Unknown error", throwable = e))
         }
     }
 }
