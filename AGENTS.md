@@ -1,0 +1,412 @@
+# AGENTS.md - Контекст проекта
+
+## Общая информация
+
+Проект представляет собой Kotlin Multiplatform приложение для работы с курсами, поддерживающее Android и iOS платформы с использованием Compose Multiplatform.
+
+**Пакет:** `com.mospolitech.curses`
+
+## Архитектура
+
+### Clean Architecture + MVI
+
+Проект следует принципам Clean Architecture с использованием паттерна MVI (Model-View-Intent) для управления состоянием UI.
+
+### Структура пакетов
+
+```
+com.mospolitech.curses/
+├── domain/             # Бизнес-логика
+│   ├── model/          # Доменные модели
+│   └── repository/     # Интерфейсы репозиториев
+├── data/               # Слой данных
+│   ├── remote/         # API клиенты, DTO используются из domain
+│   └── repository/     # Реализации репозиториев
+└── presentation/       # UI слой
+    ├── feature/        # Функциональные модули
+    │   └── {featureName}/
+    │       ├── {Feature}Component.kt      # Интерфейс компонента
+    │       ├── {Feature}ComponentImpl.kt  # Реализация компонента Лежит в том же файле что и интерфейс
+    │       └── {Feature}Content.kt        # Compose UI
+    └── components/     # Переиспользуемые UI компоненты
+```
+
+### Платформенная структура
+
+- **commonMain** - весь основной код приложения
+- **androidMain** - Android-специфичные реализации (например, HTTP клиент)
+- **iosMain** - iOS-специфичные реализации (например, HTTP клиент)
+
+## Технологический стек
+
+### Зависимости (версии из `gradle/libs.versions.toml`)
+
+- **Kotlin:** 2.2.21
+- **Compose Multiplatform:** 1.9.3
+- **Decompose:** 3.4.0 (навигация и управление жизненным циклом компонентов)
+- **Kodein:** 7.30.0 (Dependency Injection)
+- **Ktor:** 3.3.2 (HTTP клиент)
+- **kotlinx.serialization:** 1.7.3 (сериализация JSON)
+
+### Основные библиотеки
+
+- `compose.runtime`, `compose.foundation`, `compose.material3`, `compose.ui`
+- `androidx.lifecycle.viewmodelCompose`, `androidx.lifecycle.runtimeCompose`
+- `decompose`, `decompose-extensions-compose`
+- `kodein-di`
+- `ktor-client-core`, `ktor-client-content-negotiation`, `ktor-serialization-kotlinx-json`
+- `kotlinx-serialization-json`
+- Android: `ktor-client-okhttp`
+- iOS: `ktor-client-darwin`
+
+## Доменные модели
+
+### Category
+
+```kotlin
+data class Category(
+    val id: String,
+    val title: String,
+    val textPoints: List<String>
+)
+```
+
+### Curse
+
+```kotlin
+data class Curse(
+    val id: String,
+    val title: String,
+    val textPoints: List<Pair<String, String>>
+)
+```
+
+### CurseDetails
+
+```kotlin
+data class CurseDetails(
+    val id: String,
+    val title: String,
+    val textPoints: List<Pair<String, String>>,
+    val purchaseUrl: String  // Ссылка для покупки курса
+)
+```
+
+## Обработка ошибок
+
+### AppError
+
+Используется для унифицированной обработки ошибок в приложении. Структура должна быть определена в `domain/model/` или `domain/result/`.
+
+Пример структуры:
+
+```kotlin
+sealed class AppError {
+    data class NetworkError(val message: String) : AppError()
+    data class ServerError(val code: Int, val message: String) : AppError()
+    data class UnknownError(val throwable: Throwable) : AppError()
+    // Другие типы ошибок по необходимости
+}
+```
+
+## Паттерны реализации
+
+### Decompose Component Pattern
+
+Каждый экран представлен как Component с интерфейсом и реализацией.
+
+#### Структура Component
+
+**1. Интерфейс Component (`{Feature}Component.kt`)**
+
+```kotlin
+package com.mospolitech.curses.presentation.feature.{featureName}
+
+import com.arkivanov.decompose.ComponentContext
+import kotlinx.coroutines.flow.StateFlow
+
+interface {Feature}Component {
+    val state: StateFlow<State>
+    fun onEvent(event: Event)
+
+    data class State(
+        // Состояние экрана
+        val isLoading: Boolean = false,
+        val error: AppError? = null
+        // ... другие поля состояния
+    )
+
+    sealed class Event {
+        // События от UI
+        // data class UpdateField(val value: String) : Event()
+        // data object Save : Event()
+        // data object Dismiss : Event()
+    }
+
+    fun interface Factory {
+        operator fun invoke(
+            componentContext: ComponentContext,
+            // Параметры для инициализации
+            // initialData: SomeData,
+            // callbacks
+            // onSuccess: (Data) -> Unit,
+            // navBack: () -> Unit
+        ): {Feature}Component
+    }
+}
+```
+
+**2. Реализация Component (`{Feature}Component.kt`)**
+
+```kotlin
+package com.mospolitech.curses.presentation.feature.{featureName}
+
+import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.componentCoroutineScope
+import com.mospolitech.curses.domain.result.AppError
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class {Feature}ComponentImpl(
+    // Use cases через DI
+    // private val someUseCase: SomeUseCase,
+    componentContext: ComponentContext,
+    // Параметры
+    // private val initialData: SomeData,
+    // private val onSuccess: (Data) -> Unit,
+    // private val navBack: () -> Unit
+) : {Feature}Component, ComponentContext by componentContext {
+
+    private val scope = componentCoroutineScope()
+    
+    private val _state = MutableStateFlow({Feature}Component.State())
+    override val state: StateFlow<{Feature}Component.State> = _state
+
+    override fun onEvent(event: {Feature}Component.Event) {
+        when (event) {
+            // is {Feature}Component.Event.UpdateField -> 
+            //     _state.update { it.copy(field = event.value) }
+            // {Feature}Component.Event.Save -> save()
+            // {Feature}Component.Event.Dismiss -> navBack()
+        }
+    }
+
+    // Приватные методы для бизнес-логики
+    // private fun save() {
+    //     scope.launch {
+    //         _state.update { it.copy(isLoading = true) }
+    //         someUseCase(...)
+    //             .onSuccess { result ->
+    //                 onSuccess(result)
+    //             }
+    //             .onError { error ->
+    //                 _state.update { it.copy(isLoading = false, error = error) }
+    //             }
+    //     }
+    // }
+
+    class Factory(
+        // Use cases через DI
+        // private val someUseCase: SomeUseCase
+    ) : {Feature}Component.Factory {
+        override fun invoke(
+            componentContext: ComponentContext,
+            // Параметры
+            // initialData: SomeData,
+            // onSuccess: (Data) -> Unit,
+            // navBack: () -> Unit
+        ): {Feature}Component {
+            return {Feature}ComponentImpl(
+                // someUseCase = someUseCase,
+                componentContext = componentContext,
+                // initialData = initialData,
+                // onSuccess = onSuccess,
+                // navBack = navBack
+            )
+        }
+    }
+}
+```
+
+**3. Compose UI (`{Feature}Content.kt`)**
+
+```kotlin
+package com.mospolitech.curses.presentation.feature.{featureName}
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun {Feature}Content(component: {Feature}Component) {
+    val state by component.state.collectAsState()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+    ) {
+        // UI элементы
+        // Text(
+        //     text = state.someField,
+        //     style = MaterialTheme.typography.bodyLarge
+        // )
+        
+        // Обработка ошибок
+        state.error?.let { error ->
+            // Показать ошибку
+        }
+    }
+}
+```
+
+### Важные моменты Decompose
+
+1. **Сохранение состояния:** ComponentContext автоматически сохраняет состояние при конфигурационных изменениях. Используйте `by componentContext` для делегирования.
+
+2. **Coroutine Scope:** Используйте `componentCoroutineScope()` для создания scope, который автоматически отменяется при уничтожении компонента.
+
+3. **Навигация:** Используйте Router из Decompose для навигации между экранами.
+
+## Dependency Injection (Kodein)
+
+### Инициализация DI контейнера
+
+DI контейнер должен быть инициализирован в корне приложения (например, в `App.kt` или отдельном модуле).
+
+Пример структуры:
+
+```kotlin
+// di/AppModule.kt
+val appModule = DI.Module("app") {
+    // Репозитории
+    bind<SomeRepository>() with singleton { SomeRepositoryImpl(...) }
+    
+    // Use cases
+    bind<SomeUseCase>() with provider { SomeUseCase(get()) }
+    
+    // Component Factories
+    bind<SomeComponent.Factory>() with provider { 
+        SomeComponentImpl.Factory(get()) 
+    }
+}
+
+// В App.kt или точке входа
+val di = DI { import(appModule) }
+```
+
+### Использование в Component Factory
+
+```kotlin
+class SomeComponentImpl.Factory(
+    private val someUseCase: SomeUseCase  // Инжектится через Kodein
+) : SomeComponent.Factory {
+    // ...
+}
+```
+
+## Сетевой слой (Ktor)
+
+### Настройка HTTP клиента
+
+```kotlin
+// data/remote/ApiClient.kt
+import io.ktor.client.*
+import io.ktor.client.engine.*
+import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.json.Json
+
+expect fun createHttpClient(): HttpClient
+
+// commonMain
+fun createHttpClient(): HttpClient {
+    return HttpClient {
+        install(ContentNegotiation) {
+            json(Json {
+                ignoreUnknownKeys = true
+                isLenient = true
+                encodeDefaults = false
+            })
+        }
+    }
+}
+
+// androidMain
+fun createHttpClient(): HttpClient {
+    return HttpClient(OkHttp) {
+        // Android-специфичная конфигурация
+    }
+}
+
+// iosMain
+fun createHttpClient(): HttpClient {
+    return HttpClient(Darwin) {
+        // iOS-специфичная конфигурация
+    }
+}
+```
+
+### Использование в репозиториях
+
+```kotlin
+// data/remote/SomeRepositoryImpl.kt
+class SomeRepositoryImpl(
+    private val httpClient: HttpClient
+) : SomeRepository {
+    override suspend fun getData(): Result<Data> {
+        return try {
+            val response = httpClient.get("https://api.example.com/data")
+            Result.success(response)
+        } catch (e: Exception) {
+            Result.failure(AppError.NetworkError(e.message ?: "Unknown error"))
+        }
+    }
+}
+```
+
+## Стиль кода и соглашения
+
+### Именование
+
+- **Component интерфейсы:** `{Feature}Component` (например, `CategoryListComponent`)
+- **Component реализации:** `{Feature}ComponentImpl` (например, `CategoryListComponentImpl`)
+- **Compose функции:** `{Feature}Content` (например, `CategoryListContent`)
+- **Use cases:** `{Action}{Entity}UseCase` (например, `GetCategoriesUseCase`)
+- **Repositories:** `{Entity}Repository` (например, `CategoryRepository`)
+
+### Структура файлов
+
+Каждый feature должен находиться в отдельной папке:
+```
+presentation/feature/categoryList/
+├── CategoryListComponent.kt
+├── CategoryListComponentImpl.kt
+└── CategoryListContent.kt
+```
+
+### Состояние и события
+
+- **State** - immutable data class с дефолтными значениями
+- **Event** - sealed class для всех событий от UI
+- Использовать `StateFlow` для состояния, `collectAsState()` в Compose
+
+## Дополнительные требования
+
+1. **Платформенная специфика:** Вся логика должна быть в `commonMain`, платформенные реализации только для HTTP клиентов и других платформенно-зависимых вещей.
+
+2. **Сохранение состояния:** Decompose автоматически сохраняет состояние компонентов, но важно правильно использовать `ComponentContext`.
+
+3. **Обработка ошибок:** Все ошибки должны проходить через `AppError` и отображаться в UI через состояние компонента.
+
+4. **Версии зависимостей:** Все версии должны соответствовать `gradle/libs.versions.toml`. Не использовать другие версии без согласования.
+
