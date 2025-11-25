@@ -1,6 +1,8 @@
 package com.mospolitech.curses.presentation.feature.curses
 
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.essenty.instancekeeper.InstanceKeeper
+import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.mospolitech.curses.domain.model.Curse
 import com.mospolitech.curses.domain.repository.CursesRepository
 import com.mospolitech.curses.domain.result.AppError
@@ -9,12 +11,10 @@ import com.mospolitech.curses.presentation.utils.componentCoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 interface CursesComponent {
     val state: StateFlow<State>
@@ -51,21 +51,19 @@ class CursesComponentImpl(
     private val navBack: () -> Unit
 ) : CursesComponent, ComponentContext by componentContext {
 
-    private val scope = componentCoroutineScope(componentContext)
-    private val _state = MutableStateFlow(
-        stateKeeper.consume(STATE_KEY)
-            ?.let { json.decodeFromString<CursesComponent.State>(it as String) }
-            ?: CursesComponent.State()
-    )
-    override val state: StateFlow<CursesComponent.State> = _state
+    private val scope = componentCoroutineScope()
+
+    private class SavedState : InstanceKeeper.Instance {
+        val state = MutableStateFlow(CursesComponent.State())
+    }
+
+    private val savedState = instanceKeeper.getOrCreate { SavedState() }
+    private val _state = savedState.state
+    override val state: StateFlow<CursesComponent.State> = _state.asStateFlow()
 
     private var loadJob: Job? = null
 
     init {
-        stateKeeper.register(STATE_KEY) {
-            json.encodeToString(_state.value)
-        }
-
         if (_state.value.curses.isEmpty()) {
             loadCurses()
         }
@@ -110,11 +108,6 @@ class CursesComponentImpl(
                 }
             }
         }
-    }
-
-    private companion object {
-        private const val STATE_KEY = "curses_state"
-        private val json = Json { ignoreUnknownKeys = true }
     }
 
     class Factory(

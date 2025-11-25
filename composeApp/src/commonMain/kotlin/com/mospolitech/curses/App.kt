@@ -1,47 +1,70 @@
 package com.mospolitech.curses
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.DefaultComponentContext
+import com.arkivanov.decompose.extensions.compose.stack.Children
+import com.arkivanov.decompose.extensions.compose.stack.animation.fade
+import com.arkivanov.decompose.extensions.compose.stack.animation.plus
+import com.arkivanov.decompose.extensions.compose.stack.animation.scale
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
+import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import com.arkivanov.essenty.lifecycle.LifecycleRegistry
+import com.mospolitech.curses.di.dataModule
+import com.mospolitech.curses.di.presentationModule
+import com.mospolitech.curses.presentation.RootComponent
+import com.mospolitech.curses.presentation.feature.categories.CategoriesContent
+import com.mospolitech.curses.presentation.feature.curseDetails.CurseDetailsContent
+import com.mospolitech.curses.presentation.feature.curses.CursesContent
+import com.mospolitech.curses.presentation.theme.AppTheme
+import org.kodein.di.DI
+import org.kodein.di.instance
 
-import mospolitech_curses.composeapp.generated.resources.Res
-import mospolitech_curses.composeapp.generated.resources.compose_multiplatform
+val appDi = DI {
+    import(dataModule)
+    import(presentationModule)
+}
 
 @Composable
-@Preview
-fun App() {
-    MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .safeContentPadding()
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Click me!")
-            }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
+fun App(
+    rootComponent: RootComponent? = null,
+) {
+    val component = rootComponent ?: remember {
+        val lifecycle = LifecycleRegistry()
+        val componentContext: ComponentContext = DefaultComponentContext(lifecycle = lifecycle)
+        lifecycle.onCreate()
+
+        val rootFactory: RootComponent.Factory by appDi.instance<RootComponent.Factory>()
+        rootFactory(
+            componentContext = componentContext,
+            onOpenPurchase = { url -> openUrl(url) }
+        )
+    }
+
+    val childStack by component.childStack.subscribeAsState()
+
+    AppTheme {
+        Children(
+            stack = childStack,
+            modifier = Modifier.statusBarsPadding(),
+            animation = stackAnimation(slide()),
+        ) { child ->
+            when (val childInstance = child.instance) {
+                is RootComponent.Child.Categories -> {
+                    CategoriesContent(component = childInstance.component)
+                }
+
+                is RootComponent.Child.Curses -> {
+                    CursesContent(component = childInstance.component)
+                }
+
+                is RootComponent.Child.CurseDetails -> {
+                    CurseDetailsContent(component = childInstance.component)
                 }
             }
         }

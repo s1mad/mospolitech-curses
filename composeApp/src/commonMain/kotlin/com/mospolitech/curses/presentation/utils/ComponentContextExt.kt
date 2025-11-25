@@ -20,6 +20,3 @@ fun ComponentContext.componentCoroutineScope(): CoroutineScope {
     return scope
 }
 
-fun componentCoroutineScope(componentContext: ComponentContext): CoroutineScope =
-    componentContext.componentCoroutineScope()
-

@@ -19,10 +19,10 @@ val dataModule = DI.Module(name = "data") {
         )
     }
 
-    bind<CursesRepository>(tag = "remote") with singleton {
-        CursesRepositoryImpl(
-            httpClient = instance()
-        )
-    }
+//    bind<CursesRepository>(tag = "remote") with singleton {
+//        CursesRepositoryImpl(
+//            httpClient = instance()
+//        )
+//    }
 }
 
