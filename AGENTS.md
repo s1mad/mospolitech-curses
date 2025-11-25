@@ -140,6 +140,25 @@ object ApiContract {
 
 `CursesRepositoryFake` хранит статические данные in-memory, принимает те же зависимости (в т.ч. `HttpClient`), что и реализация. Используется в DI по умолчанию.
 
+## Presentation слой
+
+### CategoriesComponent / CursesComponent / CurseDetailsComponent
+
+- Расположены в `presentation/feature/{feature}/`.
+- Интерфейс и реализация живут в одном файле.
+- State: `isLoading`, доменные данные (`List<Category>`, `List<Curse>`, `CurseDetails?`), `error: AppError?`.
+- Events: `Load`, `Retry`, domain-specific (`SelectCategory`, `SelectCurse`, `OpenPurchase`), `NavBack`.
+- Реализации используют `CursesRepository`, `componentCoroutineScope()` и `MutableStateFlow` для сохранения состояния при конфигурационных изменениях.
+- В конструктор передаются callback'и (например, `onCategorySelected`, `navBack`) которые вызываются из `onEvent`.
+
+### RootComponent и навигация
+
+- Определён в `presentation/RootComponent.kt`.
+- Навигация построена на `ChildStack`/`StackNavigation` (Decompose).
+- Конфигурации: `Categories`, `Curses(categoryId)`, `CurseDetails(curseId)`.
+- childFactory создаёт необходимые компоненты через их Factory, пробрасывая все callback'и и `navBack`.
+- Root сохраняет состояние навигации благодаря сериализации конфигураций.
+
 ## Обработка ошибок
 
 ### AppResult и AppError
@@ -364,8 +383,22 @@ val dataModule = DI.Module("data") {
     bind<CursesRepository>(tag = "remote") with singleton { CursesRepositoryImpl(instance()) }
 }
 
+val presentationModule = DI.Module("presentation") {
+    bind<CategoriesComponent.Factory>() with singleton { CategoriesComponentImpl.Factory(instance()) }
+    bind<CursesComponent.Factory>() with singleton { CursesComponentImpl.Factory(instance()) }
+    bind<CurseDetailsComponent.Factory>() with singleton { CurseDetailsComponentImpl.Factory(instance()) }
+    bind<RootComponent.Factory>() with singleton {
+        RootComponentImpl.Factory(
+            categoriesFactory = instance(),
+            cursesFactory = instance(),
+            curseDetailsFactory = instance()
+        )
+    }
+}
+
 val di = DI {
     import(dataModule)
+    import(presentationModule)
 }
 ```
 
