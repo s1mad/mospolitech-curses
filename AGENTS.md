@@ -61,9 +61,12 @@ com.mospolitech.curses/
 
 ## Доменные модели
 
+Все доменные модели и `AppResult` помечаются `@Serializable`, чтобы Ktor + kotlinx.serialization могли автоматически парсить ответы сервера без дополнительных DTO.
+
 ### Category
 
 ```kotlin
+@Serializable
 data class Category(
     val id: String,
     val title: String,
@@ -74,6 +77,7 @@ data class Category(
 ### Curse
 
 ```kotlin
+@Serializable
 data class Curse(
     val id: String,
     val title: String,
@@ -84,6 +88,7 @@ data class Curse(
 ### CurseDetails
 
 ```kotlin
+@Serializable
 data class CurseDetails(
     val id: String,
     val title: String,
@@ -106,6 +111,35 @@ interface CursesRepository {
 }
 ```
 
+## Слой данных
+
+### ApiContract
+
+Объект `ApiContract` хранит `BASE_URL` и относительные пути к ручкам. Все final URL собираются через функции:
+
+```kotlin
+object ApiContract {
+    const val BASE_URL = ""
+    fun categories(): String
+    fun curses(categoryId: String): String
+    fun curseDetails(id: String): String
+}
+```
+
+При изменении путей правим только этот объект.
+
+### HttpClientFactory
+
+В `commonMain` описан `configureDefaults()` и `expect fun createHttpClient()`. В `androidMain` и `iosMain` реализованы `actual` версии с `OkHttp` и `Darwin`, в которых подключен `ContentNegotiation` + `Json`.
+
+### Репозиторий данных
+
+`CursesRepositoryImpl` использует `HttpClient` и `ApiContract`, оборачивая результаты в `AppResult`. Ошибки мапятся в `AppError` с сообщением.
+
+### Fake-репозиторий
+
+`CursesRepositoryFake` хранит статические данные in-memory, принимает те же зависимости (в т.ч. `HttpClient`), что и реализация. Используется в DI по умолчанию.
+
 ## Обработка ошибок
 
 ### AppResult и AppError
@@ -115,6 +149,7 @@ interface CursesRepository {
 **AppResult** - sealed class для представления результата операции:
 
 ```kotlin
+@Serializable
 sealed class AppResult<out T> {
     data class Success<T>(val data: T) : AppResult<T>()
     data class Error(val error: AppError) : AppResult<Nothing>()
@@ -127,9 +162,9 @@ sealed class AppResult<out T> {
 **AppError** - простой класс с информацией об ошибке:
 
 ```kotlin
+@Serializable
 data class AppError(
-    val message: String,
-    val throwable: Throwable? = null
+    val message: String
 )
 ```
 
@@ -141,7 +176,7 @@ suspend fun getData(): AppResult<Data> {
         // операция
         AppResult.Success(data)
     } catch (e: Exception) {
-        AppResult.Error(AppError(message = e.message ?: "Unknown error", throwable = e))
+        AppResult.Error(AppError(message = e.message ?: "Unknown error"))
     }
 }
 ```
@@ -320,27 +355,18 @@ fun {Feature}Content(component: {Feature}Component) {
 
 ### Инициализация DI контейнера
 
-DI контейнер должен быть инициализирован в корне приложения (например, в `App.kt` или отдельном модуле).
-
-Пример структуры:
+DI контейнер должен быть инициализирован в корне приложения (например, в `App.kt`). Базовый модуль `dataModule` подключает `HttpClient` и репозитории (по умолчанию — `CursesRepositoryFake`, параллельно регистрируется `remote`-binding на `CursesRepositoryImpl`).
 
 ```kotlin
-// di/AppModule.kt
-val appModule = DI.Module("app") {
-    // Репозитории
-    bind<SomeRepository>() with singleton { SomeRepositoryImpl(...) }
-    
-    // Use cases
-    bind<SomeUseCase>() with provider { SomeUseCase(get()) }
-    
-    // Component Factories
-    bind<SomeComponent.Factory>() with provider { 
-        SomeComponentImpl.Factory(get()) 
-    }
+val dataModule = DI.Module("data") {
+    bind<HttpClient>() with singleton { createHttpClient() }
+    bind<CursesRepository>() with singleton { CursesRepositoryFake(instance()) }
+    bind<CursesRepository>(tag = "remote") with singleton { CursesRepositoryImpl(instance()) }
 }
 
-// В App.kt или точке входа
-val di = DI { import(appModule) }
+val di = DI {
+    import(dataModule)
+}
 ```
 
 ### Использование в Component Factory
@@ -358,7 +384,7 @@ class SomeComponentImpl.Factory(
 ### Настройка HTTP клиента
 
 ```kotlin
-// data/remote/ApiClient.kt
+// data/remote/HttpClientFactory.kt
 import io.ktor.client.*
 import io.ktor.client.engine.*
 import io.ktor.client.plugins.contentnegotiation.*
@@ -410,7 +436,7 @@ class SomeRepositoryImpl(
             val response = httpClient.get("https://api.example.com/data")
             AppResult.Success(response)
         } catch (e: Exception) {
-            AppResult.Error(AppError(message = e.message ?: "Unknown error", throwable = e))
+            AppResult.Error(AppError(message = e.message ?: "Unknown error"))
         }
     }
 }
