@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.essenty.instancekeeper.InstanceKeeper
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.mospolitech.curses.domain.model.Category
+import com.mospolitech.curses.domain.model.FabItem
 import com.mospolitech.curses.domain.repository.CursesRepository
 import com.mospolitech.curses.domain.result.AppError
 import com.mospolitech.curses.domain.result.AppResult
@@ -24,19 +25,23 @@ interface CategoriesComponent {
     data class State(
         val isLoading: Boolean = false,
         val categories: List<Category> = emptyList(),
+        val fabItems: List<FabItem> = emptyList(),
         val error: AppError? = null,
     )
 
     sealed interface Event {
         data object Load : Event
         data class SelectCategory(val id: String) : Event
+        data class OpenUrl(val url: String) : Event
         data object NavBack : Event
     }
 
     fun interface Factory {
         operator fun invoke(
             componentContext: ComponentContext,
+            fabItems: List<FabItem>,
             onCategorySelected: (String) -> Unit,
+            onOpenUrl: (String) -> Unit,
             navBack: () -> Unit
         ): CategoriesComponent
     }
@@ -45,7 +50,9 @@ interface CategoriesComponent {
 class CategoriesComponentImpl(
     private val repository: CursesRepository,
     componentContext: ComponentContext,
+    private val fabItems: List<FabItem>,
     private val onCategorySelected: (String) -> Unit,
+    private val onOpenUrl: (String) -> Unit,
     private val navBack: () -> Unit
 ) : CategoriesComponent, ComponentContext by componentContext {
 
@@ -62,6 +69,7 @@ class CategoriesComponentImpl(
     private var loadJob: Job? = null
 
     init {
+        _state.update { it.copy(fabItems = fabItems) }
         if (_state.value.categories.isEmpty()) {
             loadCategories()
         }
@@ -72,6 +80,7 @@ class CategoriesComponentImpl(
             CategoriesComponent.Event.Load -> loadCategories()
 
             is CategoriesComponent.Event.SelectCategory -> onCategorySelected(event.id)
+            is CategoriesComponent.Event.OpenUrl -> onOpenUrl(event.url)
             CategoriesComponent.Event.NavBack -> navBack()
         }
     }
@@ -113,13 +122,17 @@ class CategoriesComponentImpl(
     ) : CategoriesComponent.Factory {
         override fun invoke(
             componentContext: ComponentContext,
+            fabItems: List<FabItem>,
             onCategorySelected: (String) -> Unit,
+            onOpenUrl: (String) -> Unit,
             navBack: () -> Unit
         ): CategoriesComponent {
             return CategoriesComponentImpl(
                 repository = repository,
                 componentContext = componentContext,
+                fabItems = fabItems,
                 onCategorySelected = onCategorySelected,
+                onOpenUrl = onOpenUrl,
                 navBack = navBack
             )
         }

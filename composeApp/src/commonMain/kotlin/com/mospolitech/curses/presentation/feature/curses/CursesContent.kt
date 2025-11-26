@@ -4,19 +4,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import com.mospolitech.curses.presentation.components.CurseCard
 import com.mospolitech.curses.presentation.components.ErrorView
 import com.mospolitech.curses.presentation.components.LoadingIndicator
+import com.mospolitech.curses.presentation.components.MultiFabMenu
 import com.mospolitech.curses.presentation.components.TopBar
 import com.mospolitech.curses.presentation.theme.cardVerticalSpacing
 import com.mospolitech.curses.presentation.theme.listContentPadding
@@ -37,16 +33,10 @@ fun CursesContent(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { },
-                containerColor = Color(0xFFE63246),
-                contentColor = Color.White
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Добавить"
-                )
-            }
+            MultiFabMenu(
+                fabItems = state.fabItems,
+                onItemClick = { url -> component.onEvent(CursesComponent.Event.OpenUrl(url)) }
+            )
         },
         modifier = modifier.fillMaxSize()
     ) { paddingValues ->

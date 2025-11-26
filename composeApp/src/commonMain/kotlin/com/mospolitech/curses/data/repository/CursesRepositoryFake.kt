@@ -3,6 +3,7 @@ package com.mospolitech.curses.data.repository
 import com.mospolitech.curses.domain.model.Category
 import com.mospolitech.curses.domain.model.Curse
 import com.mospolitech.curses.domain.model.CurseDetails
+import com.mospolitech.curses.domain.model.FabItem
 import com.mospolitech.curses.domain.repository.CursesRepository
 import com.mospolitech.curses.domain.result.AppError
 import com.mospolitech.curses.domain.result.AppResult
@@ -172,5 +173,24 @@ class CursesRepositoryFake(
         } else {
             AppResult.Error(AppError("Curse not found"))
         }
+    }
+
+    override suspend fun getFabItems(): AppResult<List<FabItem>> {
+        return AppResult.Success(
+            listOf(
+                FabItem(
+                    img = "https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Telegram_2019_Logo.svg/1024px-Telegram_2019_Logo.svg.png",
+                    url = "https://example.com/item1"
+                ),
+                FabItem(
+                    img = "https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Telegram_2019_Logo.svg/1024px-Telegram_2019_Logo.svg.png",
+                    url = "https://example.com/item2"
+                ),
+                FabItem(
+                    img = "https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Telegram_2019_Logo.svg/1024px-Telegram_2019_Logo.svg.png",
+                    url = "https://example.com/item3"
+                )
+            )
+        )
     }
 }

@@ -4,6 +4,7 @@ import com.mospolitech.curses.data.remote.ApiContract
 import com.mospolitech.curses.domain.model.Category
 import com.mospolitech.curses.domain.model.Curse
 import com.mospolitech.curses.domain.model.CurseDetails
+import com.mospolitech.curses.domain.model.FabItem
 import com.mospolitech.curses.domain.repository.CursesRepository
 import com.mospolitech.curses.domain.result.AppError
 import com.mospolitech.curses.domain.result.AppResult
@@ -25,6 +26,10 @@ class CursesRepositoryImpl(
 
     override suspend fun getCurseDetails(id: String): AppResult<CurseDetails> {
         return request { httpClient.get(ApiContract.curseDetails(id)).body() }
+    }
+
+    override suspend fun getFabItems(): AppResult<List<FabItem>> {
+        return request { httpClient.get(ApiContract.fabItems()).body() }
     }
 
     private suspend inline fun <T> request(crossinline block: suspend () -> T): AppResult<T> {

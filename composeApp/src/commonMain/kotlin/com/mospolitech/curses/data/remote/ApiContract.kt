@@ -5,6 +5,7 @@ object ApiContract {
     private const val CATEGORIES_PATH = ""
     private const val CURSES_PATH = ""
     private const val CURSE_DETAILS_PATH = ""
+    private const val FAB_ITEMS_PATH = ""
 
     fun categories(): String = BASE_URL + CATEGORIES_PATH
 
@@ -21,5 +22,7 @@ object ApiContract {
         append("/")
         append(id)
     }
+
+    fun fabItems(): String = BASE_URL + FAB_ITEMS_PATH
 }
 

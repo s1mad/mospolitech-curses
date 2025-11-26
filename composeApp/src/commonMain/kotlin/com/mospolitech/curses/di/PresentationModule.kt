@@ -34,6 +34,7 @@ val presentationModule = DI.Module(name = "presentation") {
 
     bind<RootComponent.Factory>() with singleton {
         RootComponentImpl.Factory(
+            repository = instance(),
             categoriesFactory = instance(),
             cursesFactory = instance(),
             curseDetailsFactory = instance()

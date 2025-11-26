@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.essenty.instancekeeper.InstanceKeeper
 import com.arkivanov.essenty.instancekeeper.getOrCreate
 import com.mospolitech.curses.domain.model.Curse
+import com.mospolitech.curses.domain.model.FabItem
 import com.mospolitech.curses.domain.repository.CursesRepository
 import com.mospolitech.curses.domain.result.AppError
 import com.mospolitech.curses.domain.result.AppResult
@@ -24,12 +25,14 @@ interface CursesComponent {
     data class State(
         val isLoading: Boolean = false,
         val curses: List<Curse> = emptyList(),
+        val fabItems: List<FabItem> = emptyList(),
         val error: AppError? = null
     )
 
     sealed interface Event {
         data object Load : Event
         data class SelectCurse(val id: String) : Event
+        data class OpenUrl(val url: String) : Event
         data object NavBack : Event
     }
 
@@ -37,7 +40,9 @@ interface CursesComponent {
         operator fun invoke(
             componentContext: ComponentContext,
             categoryId: String,
+            fabItems: List<FabItem>,
             onCurseSelected: (String) -> Unit,
+            onOpenUrl: (String) -> Unit,
             navBack: () -> Unit
         ): CursesComponent
     }
@@ -47,7 +52,9 @@ class CursesComponentImpl(
     private val repository: CursesRepository,
     componentContext: ComponentContext,
     private val categoryId: String,
+    private val fabItems: List<FabItem>,
     private val onCurseSelected: (String) -> Unit,
+    private val onOpenUrl: (String) -> Unit,
     private val navBack: () -> Unit
 ) : CursesComponent, ComponentContext by componentContext {
 
@@ -64,6 +71,7 @@ class CursesComponentImpl(
     private var loadJob: Job? = null
 
     init {
+        _state.update { it.copy(fabItems = fabItems) }
         if (_state.value.curses.isEmpty()) {
             loadCurses()
         }
@@ -74,6 +82,7 @@ class CursesComponentImpl(
             CursesComponent.Event.Load -> loadCurses()
 
             is CursesComponent.Event.SelectCurse -> onCurseSelected(event.id)
+            is CursesComponent.Event.OpenUrl -> onOpenUrl(event.url)
             CursesComponent.Event.NavBack -> navBack()
         }
     }
@@ -116,14 +125,18 @@ class CursesComponentImpl(
         override fun invoke(
             componentContext: ComponentContext,
             categoryId: String,
+            fabItems: List<FabItem>,
             onCurseSelected: (String) -> Unit,
+            onOpenUrl: (String) -> Unit,
             navBack: () -> Unit
         ): CursesComponent {
             return CursesComponentImpl(
                 repository = repository,
                 componentContext = componentContext,
                 categoryId = categoryId,
+                fabItems = fabItems,
                 onCurseSelected = onCurseSelected,
+                onOpenUrl = onOpenUrl,
                 navBack = navBack
             )
         }
