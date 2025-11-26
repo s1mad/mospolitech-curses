@@ -17,9 +17,7 @@ fun PurchaseButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+        modifier = modifier.padding(16.dp),
         enabled = enabled
     ) {
         Text(

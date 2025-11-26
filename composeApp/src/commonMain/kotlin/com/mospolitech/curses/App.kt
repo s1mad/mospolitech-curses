@@ -51,7 +51,6 @@ fun App(
     AppTheme {
         Children(
             stack = childStack,
-            modifier = Modifier.statusBarsPadding(),
             animation = stackAnimation(slide()),
         ) { child ->
             when (val childInstance = child.instance) {
